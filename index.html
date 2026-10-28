@@ -927,7 +927,7 @@ ${type.guidelines}
 }
 
 function buildUserMessage() {
-  const MAX_CHARS = 200000; // ~50k tokens — safe for Claude Sonnet (200k context)
+  const MAX_CHARS = 400000; // ~100–135k tokens — fits Claude Sonnet's 200k context together with prompt, documents and output (≈ 10 h of meeting)
   let transcript = transcriptText;
   let truncated = false;
   if (transcript.length > MAX_CHARS) {

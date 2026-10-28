@@ -43,8 +43,8 @@ Niet in de repo, maar wel nodig: de **secrets** in Cloudflare (zie 2.2). Die sta
 ### 1.3 Datastroom stap voor stap
 
 1. **Inloggen.** De gebruiker typt gebruikersnaam en wachtwoord. De browser stuurt die naar de worker (`mode: login`). De worker berekent `sha256(wachtwoord + PASSWORD_PEPPER)` en vergelijkt met de opgeslagen hash in KV (`user:<naam>`). Bij een match maakt de worker een willekeurig token (`session:<token>` in KV, geldig 12 uur, of 30 dagen met "Blijf aangemeld") en geeft dat terug. De browser bewaart het token en stuurt het bij elke aanvraag mee in de header `X-Auth-Token`. Zonder geldig token weigert de worker alles (401).
-2. **Bestanden inlezen.** Het transcript (.vtt/.txt/.docx) en eventuele extra documenten (.docx/.txt/.pdf, max 10 MB per bestand) worden **in de browser** omgezet naar tekst (mammoth voor Word, pdf.js voor PDF). Het transcript wordt afgekapt op 200.000 tekens (±50.000 tokens).
-3. **Verslag genereren.** De browser bouwt een prompt (afhankelijk van het gekozen verslagtype, de taal, deelnemers, extra instructies) en stuurt die naar de worker. De worker stuurt door naar Anthropic (standaard `claude-sonnet-4-6`, instelbaar via de Cloudflare-variabele `CLAUDE_MODEL`; max 8000 uitvoertokens) en geeft het antwoord als stream terug, zodat de tekst live verschijnt. De gebruiker kan stoppen; de reeds gegenereerde tekst blijft behouden.
+2. **Bestanden inlezen.** Het transcript (.vtt/.txt/.docx) en eventuele extra documenten (.docx/.txt/.pdf, max 10 MB per bestand) worden **in de browser** omgezet naar tekst (mammoth voor Word, pdf.js voor PDF). Het transcript wordt afgekapt op 400.000 tekens (±100.000–135.000 tokens, ongeveer 10 uur meeting).
+3. **Verslag genereren.** De browser bouwt een prompt (afhankelijk van het gekozen verslagtype, de taal, deelnemers, extra instructies) en stuurt die naar de worker. De worker stuurt door naar Anthropic (standaard `claude-sonnet-4-6`, instelbaar via de Cloudflare-variabele `CLAUDE_MODEL`; max 12.000 uitvoertokens) en geeft het antwoord als stream terug, zodat de tekst live verschijnt. De gebruiker kan stoppen; de reeds gegenereerde tekst blijft behouden.
 4. **Nalezen en bewerken.** Het verslag staat als markdown in het geheugen van de browser. Met "Bewerken" kan de gebruiker fouten verbeteren (bv. verkeerde spreker) vóór export of audio.
 5. **Exporteren.** De Word-export (.doc) wordt volledig in de browser gemaakt.
 6. **Audio (optioneel).** De verslagtekst wordt in stukken gesneden en per stuk naar de worker gestuurd. Alle talen gaan naar Azure Neural TTS, met SSML voor pauzes. Stemmen (vrouw/man): NL `nl-BE-Dena/Arnaud`, FR `fr-FR-Denise/Henri`, EN `en-GB-Sonia/Ryan`, DE `de-DE-Katja/Conrad`, ES `es-ES-Elvira/Alvaro`, IT `it-IT-Elsa/Diego` (zie `VOICES` in `worker.js`). Voor Nederlands bestaat een uitspraaklijstje `NL_PRONUNCIATIONS` in `index.html`. De stukken worden in de browser aan elkaar geplakt tot één mp3.
@@ -69,7 +69,7 @@ Indicatieve bedragen op basis van de publieke tarieven bij het schrijven van dit
 | Onderdeel | Tarief (indicatief) | Typisch gebruik | Kost |
 |---|---|---|---|
 | Claude Sonnet (verslag) | ±3 USD per miljoen invoertokens, ±15 USD per miljoen uitvoertokens | Meeting van 1 uur: ±15.000 tokens in, ±4.000 tokens uit | ±0,10 USD per verslag |
-| Claude, zwaarste geval | 200.000 tekens in (±50.000 tokens), 8.000 tokens uit | Zeer lange meeting | ±0,25–0,30 USD |
+| Claude, zwaarste geval | 400.000 tekens in (±135.000 tokens), 12.000 tokens uit | Zeer lange meeting | ±0,60 USD |
 | Azure Neural TTS (alle talen) | ±16 USD per miljoen tekens; gratis niveau (F0) tot 500.000 tekens/maand | Verslag van ±9.000 tekens | Gratis binnen F0, anders ±0,15 USD |
 | Cloudflare Workers + KV | Gratis niveau: 100.000 aanvragen/dag | Enkele honderden aanvragen per dag | 0 EUR |
 | GitHub Pages | Gratis | — | 0 EUR |
