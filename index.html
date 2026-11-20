@@ -936,12 +936,27 @@ function buildUserMessage() {
   }
   let msg = 'TRANSCRIPTION:\n\n' + transcript;
   if (truncated) msg += '\n\n[... transcript truncated to fit API limits ...]';
+  const cut = [];
   if (additionalDocs.length) {
+    // Reference documents get a limited budget so the prompt stays within the model's context.
+    const DOC_BUDGET = 150000;      // total characters for all reference documents
+    const PER_DOC_MAX = 60000;      // maximum characters per document
+    let left = DOC_BUDGET;
     msg += '\n\n---\nREFERENCE DOCUMENTS:\n';
-    additionalDocs.forEach(d => { msg += '\n[Document: ' + d.name + ']\n' + d.text + '\n'; });
+    additionalDocs.forEach(d => {
+      const full = d.text || '';
+      const allowed = Math.max(0, Math.min(PER_DOC_MAX, left));
+      const text = full.slice(0, allowed);
+      left -= text.length;
+      if (full.length > text.length) cut.push(`${d.name} (${Math.round(full.length / 1000)}k → ${Math.round(text.length / 1000)}k chars)`);
+      if (text) msg += '\n[Document: ' + d.name + ']\n' + text + '\n';
+    });
   }
   msg += '\n\nPlease generate the meeting report now.';
-  if (truncated) showError('⚠️ Transcript was truncated (too large) — the last part of the meeting may be missing from the report.');
+  const warn = [];
+  if (truncated) warn.push('Transcript was truncated (too large) — the last part of the meeting may be missing from the report.');
+  if (cut.length) warn.push('Reference documents were shortened to fit the limit: ' + cut.join('; ') + '.');
+  if (warn.length) showError('⚠️ ' + warn.join(' '));
   return msg;
 }
 
