@@ -21,6 +21,7 @@ const CORS = {
 
 // ── Auth ───────────────────────────────────────────────────────────
 const TOKEN_KEY_PREFIX = 'session:';
+const PEOPLE_KEY = 'people'; // names + roles for the participant suggestions
 const SESSION_TTL_REMEMBER = 60 * 60 * 24 * 30; // 30 days
 const SESSION_TTL_DEFAULT  = 60 * 60 * 12;       // 12 hours
 
@@ -136,6 +137,33 @@ export default {
         } catch (err) { errors.push(`${username}: ${err.message}`); }
       }
       return jsonRes({ updated, total: users.length, errors });
+    }
+
+    // ── People list for participant suggestions (KV key "people") ─────
+    if (body.mode === 'people') {
+      let people = [];
+      try { people = JSON.parse(await env.MEETING_KV.get(PEOPLE_KEY) || '[]'); } catch { people = []; }
+      return new Response(JSON.stringify({ people }), { status: 200, headers: { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+    }
+
+    // ── Admin: replace the whole people list ─────────────────────────
+    if (body.mode === 'admin_set_people') {
+      const jsonRes = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+      if (session.role !== 'admin') return jsonRes({ error: 'Admin only.' }, 403);
+      const seen = new Set();
+      const people = [];
+      for (const raw of Array.isArray(body.people) ? body.people : []) {
+        const name = String(raw?.name ?? '').trim().slice(0, 100);
+        const role = String(raw?.role ?? '').trim().slice(0, 150);
+        const key = (name + '|' + role).toLowerCase();
+        if (!name || seen.has(key)) continue;
+        seen.add(key);
+        people.push({ name, role });
+      }
+      if (!people.length) return jsonRes({ error: 'No names received.' }, 400);
+      if (people.length > 2000) return jsonRes({ error: 'Too many names (max. 2000).' }, 400);
+      await env.MEETING_KV.put(PEOPLE_KEY, JSON.stringify(people));
+      return jsonRes({ saved: people.length });
     }
 
     // ── TTS route ──────────────────────────────────────────────────────

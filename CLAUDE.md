@@ -8,7 +8,7 @@ Interne Winsol-tool: een meeting-transcript (Teams .vtt, .txt, .docx; plus optio
 
 ## Hoe het gebouwd is
 
-- **Frontend:** één statische pagina, `index.html` (vanilla JS, geen framework, geen build-stap) + `styles.css` (Winsol SO!Crates-huisstijl, gedeeld met andere Winsol-apps) + `Winsol_Avatar_150px.png` + `people.json` (medewerkerslijst voor autocomplete). Bestanden worden in de browser ingelezen (mammoth, pdf.js, SheetJS, marked via CDN). Prompt-opbouw, bewerken, Word-export en audio samenvoegen gebeuren in de browser.
+- **Frontend:** één statische pagina, `index.html` (vanilla JS, geen framework, geen build-stap) + `styles.css` (Winsol SO!Crates-huisstijl, gedeeld met andere Winsol-apps) + `Winsol_Avatar_150px.png` (de namenlijst voor de suggesties bij deelnemers staat in KV, sleutel `people`, en komt pas na login via `mode: people`). Bestanden worden in de browser ingelezen (mammoth, pdf.js, SheetJS, marked via CDN). Prompt-opbouw, bewerken, Word-export en audio samenvoegen gebeuren in de browser.
 - **Backend:** één Cloudflare Worker, `worker.js`: login/sessies (token in header `X-Auth-Token`), doorsturen naar Anthropic (verslag, streaming; model standaard `claude-sonnet-4-6`, overschrijfbaar met variabele `CLAUDE_MODEL`; max 12.000 uitvoertokens) en naar Azure Neural TTS (alle talen, route `/tts`), admin-route `admin_upsert_users`.
 - **Opslag:** enkel Cloudflare Workers KV (binding `MEETING_KV`): `user:<naam>` (gehasht wachtwoord = sha256(wachtwoord + `PASSWORD_PEPPER`), rol admin/user) en `session:<token>` (12 u, of 30 dagen met "Blijf aangemeld"). Transcripts en verslagen worden nergens bewaard.
 - Limieten: transcript max 400.000 tekens; extra documenten max 60.000 tekens elk en 150.000 totaal (`buildUserMessage` in `index.html`).
@@ -48,7 +48,7 @@ Open punten:
 
 1. **Audio testen in alle talen** (FR/EN/DE/ES/IT zijn nieuw via Azure; stemkeuze is een eerste gok). Fout uitgesproken Nederlandse woorden toevoegen aan `NL_PRONUNCIATIONS` (nog niet opgelost: "Kleine" → "kleie").
 2. **Claude-model:** `claude-sonnet-4-6` is actief tot minstens 17 februari 2027. Opvolger `claude-sonnet-5-5` (actief tot minstens 28 september 2027): testen door `CLAUDE_MODEL` in Cloudflare te zetten. Controleer https://platform.claude.com/docs/en/about-claude/model-deprecations.
-3. **Beveiliging:** `MRG_USERS.xlsx` (wachtwoorden in leesbare vorm) heeft in de git-geschiedenis gestaan. Wachtwoorden van die gebruikers wijzigen en nagaan of de repo publiek is. `people.json` (namen en functies) is publiek leesbaar via GitHub Pages als de repo/pagina publiek is.
+3. **Beveiliging:** de repo is publiek. Excels met gebruikers of namen (`MRG_USERS.xlsx`, `MRG_NAMEN.xlsx`) nooit committen; `*.xlsx` staat in `.gitignore`.
 4. **Continuïteit/IT-overdracht:** accounts (Cloudflare, Anthropic, Azure) staan op naam van Gwenn; zie README deel 2 voor het stappenplan.
 5. **Feedbackloop** nog aanpassen aan de uitfasering van OpenAI-modellen (GPT-4o, GPT-4o mini, GPT-4.1, GPT-4.1 mini op 14 januari 2027; TTS-modellen op 6 januari 2027) en Sonnet 4.5 (30 november 2026 al uitgefaseerd). Daar had Claude geen toegang tot de code (map niet gekoppeld).
 6. Een eventuele grotere meeting of veel extra documenten: kosten en snelheid in de gaten houden (zeer lange meeting ≈ 0,60 USD per verslag).

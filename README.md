@@ -33,7 +33,6 @@ Word-export en audiobestand worden in de browser samengesteld
 | `index.html` | De volledige frontend: loginscherm, formulier, verslaggeneratie, bewerkmodus, Word-export, audio, gebruikersbeheer (admin), vertalingen van de interface (NL/FR/EN/DE/ES/IT). Bevat de URL van de worker (`WORKER_URL`). |
 | `styles.css` | Winsol SO!Crates-huisstijl, gedeeld met de andere Winsol-apps (zoals de Presentatievertaler). |
 | `Winsol_Avatar_150px.png` | Logo. |
-| `people.json` | Lijst van medewerkers (naam + functie) voor de autocomplete bij deelnemers. Handmatig onderhouden. |
 | `worker.js` | De Cloudflare Worker: login/sessies, doorsturen naar Anthropic en Azure, admin-route om gebruikers bij te werken. |
 | `wrangler.toml` | Configuratie van de worker: naam (`meeting-report-generator`), KV-koppeling (`MEETING_KV`). Wordt gebruikt bij `npx wrangler deploy`. |
 | `README.md` | Dit document. |
@@ -49,6 +48,7 @@ Niet in de repo, maar wel nodig: de **secrets** in Cloudflare (zie 2.2). Die sta
 5. **Exporteren.** De Word-export (.doc) wordt volledig in de browser gemaakt.
 6. **Audio (optioneel).** De verslagtekst wordt in stukken gesneden en per stuk naar de worker gestuurd. Alle talen gaan naar Azure Neural TTS, met SSML voor pauzes. Stemmen (vrouw/man): NL `nl-BE-Dena/Arnaud`, FR `fr-FR-Denise/Henri`, EN `en-GB-Sonia/Ryan`, DE `de-DE-Katja/Conrad`, ES `es-ES-Elvira/Alvaro`, IT `it-IT-Elsa/Diego` (zie `VOICES` in `worker.js`). Voor Nederlands bestaat een uitspraaklijstje `NL_PRONUNCIATIONS` in `index.html`. De stukken worden in de browser aan elkaar geplakt tot één mp3.
 7. **Gebruikersbeheer (admin).** Een admin uploadt een Excel (kolommen `USER`, `PW`, `ROLE` = admin of user). De browser leest die in en stuurt de rijen naar de worker, die de wachtwoorden hasht en in KV opslaat. Bestaande gebruikers die niet in het bestand staan, blijven ongewijzigd.
+8. **Naamsuggesties.** Na het inloggen haalt de browser de lijst met namen en functies op (`mode: people`, KV-sleutel `people`) voor de suggesties bij de deelnemers. Een admin vervangt de volledige lijst door een Excel met kolommen `Naam` en `Functie` te uploaden (`mode: admin_set_people`). Bron: `MRG_NAMEN.xlsx`, enkel lokaal, niet in de repo.
 
 ### 1.4 Waar gebeurt welke verwerking?
 
@@ -60,7 +60,7 @@ Niet in de repo, maar wel nodig: de **secrets** in Cloudflare (zie 2.2). Die sta
 | Verslag schrijven | Anthropic (Claude) |
 | Spraak (alle talen) | Microsoft Azure Speech (regio West-Europa) |
 
-**Wat wordt bewaard?** Enkel in Cloudflare KV: gebruikers (naam, gehasht wachtwoord, rol) en sessietokens. Transcripts, verslagen en audio worden door onze code nergens opgeslagen. De tekst gaat wel tijdelijk naar Anthropic en/of Microsoft om verwerkt te worden (zie 2.5 over privacy).
+**Wat wordt bewaard?** Enkel in Cloudflare KV: gebruikers (naam, gehasht wachtwoord, rol), sessietokens en de lijst met namen en functies voor de suggesties. Transcripts, verslagen en audio worden door onze code nergens opgeslagen. De tekst gaat wel tijdelijk naar Anthropic en/of Microsoft om verwerkt te worden (zie 2.5 over privacy).
 
 ### 1.5 Geschatte kosten
 
@@ -161,7 +161,7 @@ Andere configuratie:
 
 - **Verwerkers.** Transcripts verlaten de browser en gaan naar Anthropic en Microsoft. Laat de juridische dienst/DPO nagaan of er een verwerkersovereenkomst is, of de contractvoorwaarden voor API-gebruik volstaan, en of het gebruik past binnen het Winsol-beleid voor vertrouwelijke gegevens.
 - **Geen opslag door de app.** De footer in de app vermeldt dat niets wordt bewaard. Dat klopt voor onze eigen code (alleen gebruikers en sessies staan in KV), maar niet voor de leveranciers: kijk hun bewaartermijnen na.
-- **Repo-inhoud.** De repo en de pagina op GitHub Pages zijn mogelijk publiek toegankelijk (controleer de zichtbaarheid van de repo). `people.json` bevat namen en functies van medewerkers en `index.html` bevat de worker-URL. Zet daarom **geen wachtwoorden, sleutels of gebruikerslijsten** in de repo.
+- **Repo-inhoud.** De repo en de pagina op GitHub Pages zijn mogelijk publiek toegankelijk (controleer de zichtbaarheid van de repo). `index.html` bevat de worker-URL. Zet **geen wachtwoorden, sleutels, gebruikerslijsten of namenlijsten** in de repo.
 - **Beperk kosten.** Stel bij Anthropic een maandelijks limiet in en laat meldingen naar een gedeeld adres gaan.
 
 ### 2.6 Aanbevolen verbeteringen voor continuïteit

@@ -552,6 +552,21 @@
     </div>
   </div>
 
+  <!-- ══ PEOPLE LIST (admin only) ═══════════════════════════════════ -->
+  <div id="peopleCard" class="ts-card" style="display:none;">
+    <h2 class="section-title" style="margin-bottom:6px;"><span data-i18n="peopleTitle">Manage name suggestions</span></h2>
+    <p style="font-size:0.8rem;color:var(--muted);margin:0 0 12px;line-height:1.5;" data-i18n="peopleSub"></p>
+    <div class="drop-zone" id="peopleDropzone">
+      <p><strong data-i18n="dropPeople">Drop the names Excel here</strong></p>
+      <p id="peopleFname" style="margin-top:6px;"></p>
+      <input type="file" id="peopleFileInput" accept=".xlsx,.xls,.csv" hidden>
+    </div>
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px;">
+      <button class="btn" id="peopleUpdateBtn" type="button" disabled data-i18n="peopleUpdateBtn">Replace list</button>
+      <span id="peopleStatus" style="font-size:0.8rem;color:var(--muted);"></span>
+    </div>
+  </div>
+
 </div><!-- /container -->
 
 <footer style="text-align:center;padding:18px 16px 24px;font-size:0.75rem;color:#999;border-top:1px solid #eee;margin-top:8px;">
@@ -575,7 +590,22 @@ let reportMarkdown  = '';
 let PEOPLE = [];
 
 // ─── LOAD PEOPLE ────────────────────────────────────────────────────
-fetch('people.json').then(r => r.json()).then(data => { PEOPLE = data; }).catch(() => {});
+// De lijst staat in de Worker (KV) en wordt pas na het inloggen opgehaald.
+async function loadPeople() {
+  const token = _authToken;
+  try {
+    const res = await fetch(WORKER_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ mode: 'people' }) });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (token !== _authToken) return; // intussen uitgelogd
+    PEOPLE = Array.isArray(data.people) ? data.people : [];
+    if (currentRole === 'admin') setPeopleStatus(trv('peopleCount', { n: PEOPLE.length }));
+  } catch(e) {} // zonder lijst werkt de app gewoon verder
+}
+function setPeopleStatus(msg, color) {
+  const st = document.getElementById('peopleStatus');
+  st.textContent = msg || ''; st.style.color = color || 'var(--muted)';
+}
 
 // ─── PARTICIPANTS ───────────────────────────────────────────────────
 function addParticipant(name = '', role = '') {
@@ -600,11 +630,23 @@ function showSuggestions(input) {
   if (!q || PEOPLE.length === 0) { box.style.display = 'none'; return; }
   const matches = PEOPLE.filter(p => p.name.toLowerCase().includes(q)).slice(0, 8);
   if (!matches.length) { box.style.display = 'none'; return; }
-  box.innerHTML = matches.map(p => `
-    <div onmousedown="pickPerson(this)" data-name="${p.name}" data-role="${p.role}"
-         style="padding:8px 12px;cursor:pointer;font-size:0.85rem;border-bottom:1px solid #f0f0f0;">
-      <strong>${p.name}</strong>${p.role ? ` <span style="color:#888;font-size:0.78rem;">— ${p.role}</span>` : ''}
-    </div>`).join('');
+  box.replaceChildren(...matches.map(p => {
+    const item = document.createElement('div');
+    item.dataset.name = p.name;
+    item.dataset.role = p.role || '';
+    item.style.cssText = 'padding:8px 12px;cursor:pointer;font-size:0.85rem;border-bottom:1px solid #f0f0f0;';
+    item.addEventListener('mousedown', () => pickPerson(item));
+    const strong = document.createElement('strong');
+    strong.textContent = p.name;
+    item.append(strong);
+    if (p.role) {
+      const span = document.createElement('span');
+      span.style.cssText = 'color:#888;font-size:0.78rem;';
+      span.textContent = ' — ' + p.role;
+      item.append(span);
+    }
+    return item;
+  }));
   box.style.display = 'block';
 }
 
@@ -1480,7 +1522,15 @@ const USERS_LABELS = {
   es: { usersTitle:'Gestionar usuarios', usersSub:'Sube un Excel con las columnas USER, PW y ROLE (admin o user) para añadir o actualizar usuarios. Los usuarios existentes que no figuren en el archivo no se modifican.', dropUsers:'Arrastra el Excel de usuarios aquí o haz clic para buscar', usersUpdateBtn:'Actualizar usuarios', reading:'Leyendo el archivo...', excelReadFail:'No se pudo leer el archivo Excel.', usersNoRows:'No se encontraron filas utilizables — se esperan las columnas USER, PW y ROLE.', usersParsed:'{n} filas leídas de «{sheet}». Haz clic en «Actualizar usuarios» para confirmar.', updating:'Actualizando...', updateFailed:'La actualización ha fallado.', usersUpdated:'{u} de {t} usuarios actualizados.', errorsPrefix:'Errores:' },
   it: { usersTitle:'Gestisci utenti', usersSub:'Carica un Excel con le colonne USER, PW e ROLE (admin o user) per aggiungere o aggiornare utenti. Gli utenti esistenti non presenti nel file restano invariati.', dropUsers:"Trascina qui l'Excel degli utenti o fai clic per sfogliare", usersUpdateBtn:'Aggiorna utenti', reading:'Lettura del file...', excelReadFail:'Impossibile leggere il file Excel.', usersNoRows:'Nessuna riga utilizzabile — colonne attese: USER, PW e ROLE.', usersParsed:'{n} righe lette da «{sheet}». Fai clic su «Aggiorna utenti» per confermare.', updating:'Aggiornamento in corso...', updateFailed:'Aggiornamento non riuscito.', usersUpdated:'{u} utenti su {t} aggiornati.', errorsPrefix:'Errori:' },
 };
-for (const k of Object.keys(AUTH_LABELS)) Object.assign(UI_LABELS[k], AUTH_LABELS[k], USERS_LABELS[k]);
+const PEOPLE_LABELS = {
+  nl: { peopleTitle:'Naamsuggesties beheren', peopleSub:'Upload een Excel met kolommen Naam en Functie. De namen verschijnen als suggestie bij de deelnemers, enkel voor wie ingelogd is. De nieuwe lijst vervangt de vorige volledig.', dropPeople:'Sleep het namen-Excel hierheen of klik om te bladeren', peopleUpdateBtn:'Lijst vervangen', peopleNoRows:'Geen namen gevonden — verwacht kolommen Naam en Functie.', peopleParsed:'{n} namen ingelezen uit "{sheet}". Klik op "Lijst vervangen" om te bevestigen.', peopleSaved:'Lijst opgeslagen: {n} namen.', peopleCount:'Huidige lijst: {n} namen.' },
+  fr: { peopleTitle:'Gérer les suggestions de noms', peopleSub:"Chargez un Excel avec les colonnes Nom et Fonction. Les noms sont proposés pour les participants, uniquement aux utilisateurs connectés. La nouvelle liste remplace entièrement la précédente.", dropPeople:"Glissez l'Excel des noms ici ou cliquez pour parcourir", peopleUpdateBtn:'Remplacer la liste', peopleNoRows:'Aucun nom trouvé — colonnes attendues : Nom et Fonction.', peopleParsed:'{n} noms lus dans « {sheet} ». Cliquez sur « Remplacer la liste » pour confirmer.', peopleSaved:'Liste enregistrée : {n} noms.', peopleCount:'Liste actuelle : {n} noms.' },
+  en: { peopleTitle:'Manage name suggestions', peopleSub:'Upload an Excel with columns Name and Role. The names are suggested for participants, only to signed-in users. The new list fully replaces the previous one.', dropPeople:'Drop the names Excel here or click to browse', peopleUpdateBtn:'Replace list', peopleNoRows:'No names found — expected columns Name and Role.', peopleParsed:'{n} names read from "{sheet}". Click "Replace list" to confirm.', peopleSaved:'List saved: {n} names.', peopleCount:'Current list: {n} names.' },
+  de: { peopleTitle:'Namensvorschläge verwalten', peopleSub:'Laden Sie eine Excel-Datei mit den Spalten Name und Funktion hoch. Die Namen werden bei den Teilnehmern vorgeschlagen, nur für angemeldete Benutzer. Die neue Liste ersetzt die bisherige vollständig.', dropPeople:'Namen-Excel hierher ziehen oder klicken zum Durchsuchen', peopleUpdateBtn:'Liste ersetzen', peopleNoRows:'Keine Namen gefunden — erwartet werden die Spalten Name und Funktion.', peopleParsed:'{n} Namen aus „{sheet}“ eingelesen. Klicken Sie auf „Liste ersetzen“, um zu bestätigen.', peopleSaved:'Liste gespeichert: {n} Namen.', peopleCount:'Aktuelle Liste: {n} Namen.' },
+  es: { peopleTitle:'Gestionar sugerencias de nombres', peopleSub:'Sube un Excel con las columnas Nombre y Función. Los nombres se sugieren para los participantes, solo a usuarios conectados. La nueva lista sustituye por completo a la anterior.', dropPeople:'Arrastra el Excel de nombres aquí o haz clic para buscar', peopleUpdateBtn:'Sustituir la lista', peopleNoRows:'No se encontraron nombres — se esperan las columnas Nombre y Función.', peopleParsed:'{n} nombres leídos de «{sheet}». Haz clic en «Sustituir la lista» para confirmar.', peopleSaved:'Lista guardada: {n} nombres.', peopleCount:'Lista actual: {n} nombres.' },
+  it: { peopleTitle:'Gestisci suggerimenti dei nomi', peopleSub:'Carica un Excel con le colonne Nome e Funzione. I nomi vengono suggeriti per i partecipanti, solo agli utenti connessi. Il nuovo elenco sostituisce completamente il precedente.', dropPeople:"Trascina qui l'Excel dei nomi o fai clic per sfogliare", peopleUpdateBtn:"Sostituisci l'elenco", peopleNoRows:'Nessun nome trovato — colonne attese: Nome e Funzione.', peopleParsed:"{n} nomi letti da «{sheet}». Fai clic su «Sostituisci l'elenco» per confermare.", peopleSaved:'Elenco salvato: {n} nomi.', peopleCount:'Elenco attuale: {n} nomi.' },
+};
+for (const k of Object.keys(AUTH_LABELS)) Object.assign(UI_LABELS[k], AUTH_LABELS[k], USERS_LABELS[k], PEOPLE_LABELS[k]);
 const trv = (key, vars) => tr(key).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
 
 const UI_LANG_NAMES = { nl:'Nederlands', fr:'Français', en:'English', de:'Deutsch', es:'Español', it:'Italiano' };
@@ -1561,11 +1611,14 @@ function showApp(username, role) {
   document.getElementById('topbarUser').textContent = username;
   document.getElementById('topbarRole').textContent = currentRole === 'admin' ? tr('roleAdmin') : tr('roleUser');
   document.getElementById('usersCard').style.display = currentRole === 'admin' ? '' : 'none';
+  document.getElementById('peopleCard').style.display = currentRole === 'admin' ? '' : 'none';
+  loadPeople();
 }
 
 function showLogin(message) {
   currentRole = '';
   _authToken = '';
+  PEOPLE = [];
   try { localStorage.removeItem(AUTH_TOKEN_KEY); sessionStorage.removeItem(AUTH_TOKEN_KEY); } catch(e) {}
   document.getElementById('appRoot').style.display = 'none';
   document.getElementById('loginScreen').style.display = 'flex';
@@ -1679,6 +1732,58 @@ let parsedUserRows = [];
       if (hasErr) msg += ' ' + tr('errorsPrefix') + ' ' + data.errors.join('; ');
       setSt(msg, hasErr ? '#c00' : '#2f7d4f');
       parsedUserRows = [];
+    } catch(e) { setSt(tr('noConnection'), '#c00'); btn.disabled = false; }
+  });
+})();
+
+// ─── PEOPLE LIST (admin) ───────────────────────────────────────────
+let parsedPeople = [];
+(function() {
+  const zone = document.getElementById('peopleDropzone');
+  const input = document.getElementById('peopleFileInput');
+  const btn = document.getElementById('peopleUpdateBtn');
+  const setSt = setPeopleStatus;
+  const NAME_COLS = ['naam', 'name', 'nom', 'nombre', 'nome'];
+  const ROLE_COLS = ['functie', 'role', 'rol', 'fonction', 'funktion', 'función', 'funcion', 'funzione', 'function'];
+
+  async function handlePeopleFile(file) {
+    document.getElementById('peopleFname').textContent = file.name;
+    btn.disabled = true; parsedPeople = []; setSt(tr('reading'));
+    let wb;
+    try { wb = XLSX.read(await file.arrayBuffer(), { type: 'array' }); }
+    catch(e) { setSt(tr('excelReadFail'), '#c00'); return; }
+    const sheet = wb.SheetNames[0];
+    const raw = XLSX.utils.sheet_to_json(wb.Sheets[sheet], { defval: '', raw: false });
+    const rows = raw.map(r => {
+      const n = {};
+      for (const k in r) n[k.trim().toLowerCase()] = String(r[k] ?? '').trim();
+      const pick = cols => { for (const c of cols) if (n[c]) return n[c]; return ''; };
+      return { name: pick(NAME_COLS), role: pick(ROLE_COLS) };
+    }).filter(r => r.name);
+    if (!rows.length) { setSt(tr('peopleNoRows'), '#c00'); return; }
+    parsedPeople = rows;
+    setSt(trv('peopleParsed', { n: rows.length, sheet }));
+    btn.disabled = false;
+  }
+
+  zone.addEventListener('click', () => input.click());
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+  zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('drag-over'); if (e.dataTransfer.files.length) handlePeopleFile(e.dataTransfer.files[0]); });
+  input.addEventListener('click', e => e.stopPropagation());
+  input.addEventListener('change', e => { if (e.target.files.length) handlePeopleFile(e.target.files[0]); input.value = ''; });
+
+  btn.addEventListener('click', async () => {
+    if (!parsedPeople.length) return;
+    btn.disabled = true; setSt(tr('updating'));
+    try {
+      const res = await fetch(WORKER_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ mode: 'admin_set_people', people: parsedPeople }) });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) { showLogin(tr('sessionExpired')); return; }
+      if (!res.ok || !data.saved) { setSt(data.error || tr('updateFailed'), '#c00'); btn.disabled = false; return; }
+      PEOPLE = parsedPeople; // meteen bruikbaar, zonder herladen
+      parsedPeople = [];
+      setSt(trv('peopleSaved', { n: data.saved }), '#2f7d4f');
     } catch(e) { setSt(tr('noConnection'), '#c00'); btn.disabled = false; }
   });
 })();
