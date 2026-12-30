@@ -108,7 +108,7 @@ Doel: IT moet de app kunnen verderzetten, aanpassen of veilig uitschakelen zonde
 | Dienst | Waarvoor | Gekoppeld aan | Risico als account wegvalt |
 |---|---|---|---|
 | **GitHub** — organisatie `Winsol-Belgie`, repo `meeting-report-generator` | Code + hosting (GitHub Pages) | Organisatie; controleer wie **Owner** is | Laag als er meerdere Owners zijn; hoog als enkel Gwenn Owner is |
-| **Cloudflare** | Worker, KV (gebruikers/sessies), secrets | Gwenns account. De URL `meeting-report-generator.gwenn-vanthournout.workers.dev` bevat haar accountnaam | **Hoog.** Zonder toegang kan niets worden aangepast of gedeployd; de worker kan verdwijnen als het account wordt gesloten |
+| **Cloudflare** | Worker, KV (gebruikers/sessies), secrets | Gwenns account (de URL is `meeting-report-generator.winsol.workers.dev`, maar het account staat op haar naam) | **Hoog.** Zonder toegang kan niets worden aangepast of gedeployd; de worker kan verdwijnen als het account wordt gesloten |
 | **Anthropic** (console.anthropic.com) | API-sleutel voor het verslag + betaling | Account/kaart van de aanmaker (controleer) | **Hoog.** Sleutel ingetrokken of kaart geblokkeerd = geen verslagen meer |
 | **Microsoft Azure** | Speech-resource (West-Europa, gratis niveau F0) voor Nederlandse audio | **Persoonlijk Microsoft-account** van Gwenn (bewust als proof of concept) | Middelmatig: Nederlandse audio valt weg; resource is niet overdraagbaar zonder migratie |
 | **Domeinnaam / DNS** | — | Niet van toepassing: de app gebruikt `github.io` en `workers.dev` | — |
@@ -135,7 +135,7 @@ Andere configuratie:
 1. **Cloudflare-account is persoonlijk.** Zonder inlog (en de 2FA van Gwenn) kan niemand de worker aanpassen, secrets vernieuwen of kosten/limieten bekijken.
 2. **API-sleutels hangen aan persoonlijke betaalaccounts.** Wordt de kaart of het account stopgezet, dan stopt de app zonder duidelijke foutmelding voor de gebruiker (generieke fout bij genereren).
 3. **Azure-resource op een persoonlijk Microsoft-account.** Niet overdraagbaar; IT moet een nieuwe Speech-resource aanmaken onder een bedrijfsabonnement.
-4. **De worker-URL bevat Gwenns naam** (`gwenn-vanthournout.workers.dev`). Bij migratie naar een bedrijfsaccount verandert die en moet `index.html` mee aangepast worden.
+4. **De worker-URL hangt aan Gwenns Cloudflare-account** (`winsol.workers.dev`). Bij migratie naar een bedrijfsaccount kan die veranderen en dan moet `index.html` mee aangepast worden.
 5. **Deployen vereist de Wrangler-CLI en een Cloudflare-login.** De GitHub-push werkt de pagina automatisch bij, maar de worker (`worker.js`) wordt **niet** automatisch gedeployed. Wijzigingen aan `worker.js` komen pas live na `npx wrangler deploy`.
 6. **Geen back-up van de gebruikers.** De gebruikerslijst staat enkel in KV. Bewaar het Excel-bestand met gebruikers (kolommen USER/PW/ROLE) op een beveiligde plek, niet in de repo.
 7. **Nederlandse audio kan op het gratis niveau tegen limieten aanlopen** (F0: 500.000 tekens/maand en lage gelijktijdigheid).

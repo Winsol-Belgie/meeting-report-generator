@@ -24,7 +24,7 @@ Interne Winsol-tool: een meeting-transcript (Teams .vtt, .txt, .docx; plus optio
 
 - **Frontend:** `git add -A`, `git commit`, `git push`. Daarna ±1 minuut wachten en Ctrl+F5.
 - **Worker** (alleen nodig bij wijzigingen in `worker.js` of `wrangler.toml`): in de projectmap `npx wrangler deploy`. De naam in `wrangler.toml` (`meeting-report-generator`) moet overeenkomen met de bestaande worker, anders ontstaat een tweede worker zonder secrets (dat is al eens misgelopen).
-- **Cloudflare-account:** persoonlijk account van Gwenn (worker-URL `https://meeting-report-generator.gwenn-vanthournout.workers.dev/`, hard-coded als `WORKER_URL` in `index.html`). Op een nieuwe PC eerst `npx wrangler login`.
+- **Cloudflare-account:** persoonlijk account van Gwenn (worker-URL `https://meeting-report-generator.winsol.workers.dev/`, hard-coded als `WORKER_URL` in `index.html`). Op een nieuwe PC eerst `npx wrangler login`.
 - **Omgevingen:** er is er maar één (productie). Geen test-/stagingworker. `wrangler dev` schrijft naar een lokale KV; gebruik `--remote` bij `wrangler kv ...`-commando's voor de echte data.
 - KV-namespace-id staat in `wrangler.toml` (geen geheim).
 
